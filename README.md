@@ -77,9 +77,18 @@ uv run chrome-history-mcp [--profile NAME] [--path FILE] [--verbose]
 
 | Flag | Default | Notes |
 |---|---|---|
-| `--profile` | `Default` | Chrome profile directory name (e.g. `Default`, `Profile 1`). Surfaced as a config field when installed as an `.mcpb`. |
+| `--profile` | `Default` | Chrome profile to read by default: its folder name (`Default`, `Profile 1`), the name shown in Chrome's profile menu (`Work`), or its signed-in email. Matching is case-insensitive. Surfaced as a config field when installed as an `.mcpb`. |
 | `--path` | _(auto)_ | Full path to a `History` file. Overrides `--profile`. |
 | `--verbose` | off | Log snapshot activity + path resolution to stderr. |
+
+### Tools
+
+| Tool | What it does |
+|---|---|
+| `query-chrome-history` | Runs a read-only SQL query. Takes `sql_statement` and an optional `profile` (folder name, display name, or email); without `profile` it queries the configured one. |
+| `list-chrome-profiles` | Lists every Chrome profile on the machine with its folder name, display name, signed-in email, whether it has history, and which one is the default. |
+
+Profile names and emails come from the `Local State` file in Chrome's user data folder (the parent of the profile folders below). You never need to look up a profile's folder name yourself: ask Claude something like "check my Work profile's history" and it will find the profile.
 
 Default history-file locations:
 
