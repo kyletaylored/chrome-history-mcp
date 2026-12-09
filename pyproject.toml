@@ -21,7 +21,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "mcp>=1.12.1",
+    "mcp>=1.30.0,<2",
 ]
 
 [project.urls]
