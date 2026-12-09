@@ -3,6 +3,7 @@ import contextlib
 import json
 import os
 import sqlite3
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -386,3 +387,33 @@ def test_cli_resolves_profile_by_display_name(user_data, monkeypatch):
     result = CliRunner().invoke(server.main, ["--profile", "me@work.example"])
     assert result.exit_code == 0, result.output
     assert server.history_file_original == str(user_data / "Profile 1" / "History")
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="libproc is macOS-only")
+def test_macos_process_binary_is_running_image():
+    binary = server._macos_process_binary()
+    assert os.path.exists(binary)
+    # Never the venv symlink the process was started through.
+    assert binary != sys.executable
+
+
+def test_macos_process_binary_returns_app_bundle(monkeypatch):
+    image = b"/opt/homebrew/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python"
+
+    class FakeLibproc:
+        def proc_pidpath(self, pid, buf, size):
+            buf.value = image
+            return len(image)
+
+    monkeypatch.setattr(server.ctypes, "CDLL", lambda name: FakeLibproc())
+    assert server._macos_process_binary() == (
+        "/opt/homebrew/Frameworks/Python.framework/Versions/3.13/Resources/Python.app"
+    )
+
+
+def test_macos_process_binary_falls_back_without_libproc(monkeypatch):
+    def no_libproc(name):
+        raise OSError("not found")
+
+    monkeypatch.setattr(server.ctypes, "CDLL", no_libproc)
+    assert server._macos_process_binary() == os.path.realpath(sys.executable)
