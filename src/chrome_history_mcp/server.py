@@ -1,4 +1,3 @@
-import ctypes
 import hashlib
 import json
 import logging
@@ -39,29 +38,12 @@ history_file_tmp = str(_default_snapshot_path())
 configured_profile = "Default"
 
 
-def _macos_process_binary() -> str:
-    """The binary macOS checks Full Disk Access against for this process.
-
-    sys.executable is a venv symlink, and even its real path (e.g. Homebrew's bin/python3.13) is only a launcher:
-    framework builds re-exec into Python.app, so ask the kernel for the running image instead. Returns the
-    enclosing .app bundle when there is one, since that is what the Full Disk Access list takes.
-    """
-    try:
-        libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
-        buf = ctypes.create_string_buffer(4096)
-        if libproc.proc_pidpath(os.getpid(), buf, len(buf)) > 0:
-            binary = buf.value.decode()
-            bundle, sep, _ = binary.partition(".app/")
-            return bundle + ".app" if sep else binary
-    except (OSError, AttributeError, UnicodeDecodeError) as e:
-        logger.debug("Could not resolve process binary via libproc: %s", e)
-    return os.path.realpath(sys.executable)
-
-
 def _check_readable(path: str) -> None:
-    # stat() succeeds on files macOS privacy protection (TCC) blocks, but open()
-    # fails with EPERM, which SQLite reports only as "unable to open database
-    # file". Probe with a plain open so the real cause reaches the user.
+    # stat() succeeds on files macOS privacy protection blocks, but open() fails
+    # with EPERM, which SQLite reports only as "unable to open database file".
+    # Probe with a plain open so the real cause reaches the user. Since macOS 27,
+    # only Chrome itself may read Chrome's data folder unless the user allows the
+    # app that launched this server under Files & Folders.
     try:
         with open(path, "rb"):
             pass
@@ -69,9 +51,9 @@ def _check_readable(path: str) -> None:
         hint = ""
         if platform.system().lower() == "darwin":
             hint = (
-                " macOS is blocking access to Chrome's data. Grant Full Disk Access to the app that "
-                f"launches this server (e.g. Claude) and to {_macos_process_binary()} in System Settings > "
-                "Privacy & Security > Full Disk Access, then restart the server."
+                " macOS is blocking access to Chrome's data. In System Settings > Privacy & Security > "
+                "Files & Folders, turn on Google Chrome under the app that launches this server (e.g. Claude), "
+                "then restart the server."
             )
         raise PermissionError(f"Cannot read Chrome file {path}: {e.strerror}.{hint}") from e
 
