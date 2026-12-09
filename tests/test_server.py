@@ -364,7 +364,7 @@ def test_cli_unknown_profile_still_allows_explicit_profile(user_data, monkeypatc
     assert result.exit_code == 0, result.output
 
     listing = json.loads(_run(server.call_tool("list-chrome-profiles", {}))[0].text)
-    assert "Available profiles" in listing["default_profile_error"]
+    assert "'work@nowhere.example' doesn't match any profile listed here" in listing["default_profile_error"]
     assert not any(p["is_default"] for p in listing["profiles"])
 
     args = {"sql_statement": "SELECT url FROM urls", "profile": "Work"}

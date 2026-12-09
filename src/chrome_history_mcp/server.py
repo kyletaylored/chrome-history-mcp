@@ -312,8 +312,12 @@ async def call_tool(
         payload: dict = {}
         try:
             _default_history_file()
-        except (ValueError, OSError) as e:
-            payload["default_profile_error"] = str(e)
+        except ValueError:
+            # Fixed text rather than the exception message: the profiles below already say what's available.
+            payload["default_profile_error"] = (
+                f"The configured Chrome profile {configured_profile!r} doesn't match any profile listed here. "
+                "Pass one of them as `profile`, or change the Chrome Profile setting."
+            )
         payload["profiles"] = [
             {
                 "directory": p["directory"],
