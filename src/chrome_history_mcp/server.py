@@ -35,6 +35,7 @@ def _default_snapshot_path() -> Path:
 
 history_file_original = None
 history_file_tmp = str(_default_snapshot_path())
+configured_profile = "Default"
 
 
 def _check_readable(path: str) -> None:
@@ -92,7 +93,7 @@ async def fetch_from_sqlite(
     sql_statement: str,
     history_file: str | None = None,
 ) -> list[types.TextContent | types.ImageContent | types.EmbeddedResource]:
-    source = history_file or history_file_original
+    source = history_file or _default_history_file()
     snapshot = _snapshot_path_for(source)
     try:
         _refresh_snapshot(source, snapshot)
@@ -217,6 +218,24 @@ def _history_file_for_profile(query: str) -> str:
     return profile["history_path"]
 
 
+def _default_history_file() -> str:
+    """History file of the configured profile.
+
+    A profile that didn't match at startup is resolved again here, so a typo in the setting surfaces as a tool
+    error Claude can show the user (with the available profiles) instead of a server that never starts.
+    """
+    global history_file_original
+    if history_file_original is None:
+        try:
+            history_file_original = _history_file_for_profile(configured_profile)
+        except ValueError as e:
+            raise ValueError(
+                f"The configured Chrome profile doesn't match. {e} Pass one of them as `profile`, or change the "
+                "Chrome Profile setting."
+            ) from e
+    return history_file_original
+
+
 async def list_tools() -> list[types.Tool]:
     return [
         types.Tool(
@@ -290,7 +309,12 @@ async def call_tool(
     name: str, arguments: dict
 ) -> list[types.TextContent | types.ImageContent | types.EmbeddedResource]:
     if name == "list-chrome-profiles":
-        profiles = [
+        payload: dict = {}
+        try:
+            _default_history_file()
+        except (ValueError, OSError) as e:
+            payload["default_profile_error"] = str(e)
+        payload["profiles"] = [
             {
                 "directory": p["directory"],
                 "name": p["name"],
@@ -300,7 +324,7 @@ async def call_tool(
             }
             for p in list_profiles()
         ]
-        return [types.TextContent(type="text", text=json.dumps({"profiles": profiles}))]
+        return [types.TextContent(type="text", text=json.dumps(payload))]
     if name != "query-chrome-history":
         raise ValueError(f"Unknown tool: {name}")
     if "sql_statement" not in arguments:
@@ -343,20 +367,21 @@ def main(path: Path | None, profile: str, verbose: bool) -> int:
     app.call_tool()(call_tool)
     app.list_tools()(list_tools)
 
+    global history_file_original, configured_profile
+    configured_profile = profile
     if path is None:
         path = _default_history_path(profile)
         if not path.exists():
+            # Don't refuse to start: Claude only shows a startup failure as a disconnected server. Leave the
+            # profile unresolved and let queries report the mismatch along with the available profiles.
             try:
                 path = Path(_history_file_for_profile(profile))
             except (ValueError, OSError) as e:
-                raise click.ClickException(
-                    f"Chrome history file not found for profile {profile!r} at {path}. {e} "
-                    "Pass a profile from that list, or pass --path explicitly."
-                ) from e
+                logger.warning("Chrome profile %r not found; queries without `profile` will fail: %s", profile, e)
+                path = None
         logger.debug("Resolved history path for profile %r: %s", profile, path)
 
-    global history_file_original
-    history_file_original = str(path)
+    history_file_original = str(path) if path else None
     logger.debug("Using snapshot path %s", history_file_tmp)
 
     from mcp.server.stdio import stdio_server

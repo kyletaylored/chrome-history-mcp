@@ -90,6 +90,8 @@ uv run chrome-history-mcp [--profile NAME] [--path FILE] [--verbose]
 
 Profile names and emails come from the `Local State` file in Chrome's user data folder (the parent of the profile folders below). You never need to look up a profile's folder name yourself: ask Claude something like "check my Work profile's history" and it will find the profile.
 
+If the configured profile doesn't match anything (say, a typo in the setting), the server still starts. Queries that don't pass `profile` return an error listing the available profiles, so Claude can tell you what to fix or query the right profile directly.
+
 Default history-file locations:
 
 | OS | Path |

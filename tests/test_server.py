@@ -159,14 +159,20 @@ def test_default_history_path_unsupported():
         server._default_history_path("Default")
 
 
-def test_cli_missing_profile_gives_clear_error(tmp_path, monkeypatch):
+def test_cli_missing_profile_starts_and_reports_on_query(tmp_path, monkeypatch, caplog):
     # Point HOME somewhere empty so the default path resolution misses.
     monkeypatch.setenv("HOME", str(tmp_path))
-    runner = CliRunner()
-    result = runner.invoke(server.main, ["--profile", "Nonexistent"])
-    assert result.exit_code != 0
-    assert "Nonexistent" in result.output
-    assert "history file not found" in result.output.lower()
+    monkeypatch.setattr(server.anyio, "run", lambda *a, **k: None)
+    monkeypatch.setattr(server, "history_file_tmp", str(tmp_path / "snapshot.db"))
+    result = CliRunner().invoke(server.main, ["--profile", "Nonexistent"])
+    # The server still starts; Claude would only show a startup failure as a disconnected server.
+    assert result.exit_code == 0, result.output
+    assert "Chrome profile 'Nonexistent' not found" in caplog.text
+    assert server.history_file_original is None
+
+    with pytest.raises(ValueError, match="No Chrome profile matches 'Nonexistent'") as exc:
+        _run(server.call_tool("query-chrome-history", {"sql_statement": "SELECT 1"}))
+    assert "change the Chrome Profile setting" in str(exc.value)
 
 
 def test_cli_bad_path_rejected_by_click(tmp_path):
@@ -352,12 +358,31 @@ def test_list_tools_exposes_both_tools():
     assert "profile" in tools["query-chrome-history"].inputSchema["properties"]
 
 
-def test_cli_resolves_profile_by_display_name(user_data, monkeypatch):
+def test_cli_unknown_profile_still_allows_explicit_profile(user_data, monkeypatch):
     monkeypatch.setattr(server.anyio, "run", lambda *a, **k: None)
     result = CliRunner().invoke(server.main, ["--profile", "work@nowhere.example"])
-    assert result.exit_code != 0
-    assert "Available profiles" in result.output
+    assert result.exit_code == 0, result.output
 
+    listing = json.loads(_run(server.call_tool("list-chrome-profiles", {}))[0].text)
+    assert "Available profiles" in listing["default_profile_error"]
+    assert not any(p["is_default"] for p in listing["profiles"])
+
+    args = {"sql_statement": "SELECT url FROM urls", "profile": "Work"}
+    rows = json.loads(_run(server.call_tool("query-chrome-history", args))[0].text)["rows"]
+    assert rows == [{"url": "https://profile-1.example/"}]
+
+
+def test_unresolved_profile_is_retried_on_next_query(user_data, monkeypatch):
+    # e.g. the user creates the profile, or grants Full Disk Access, after the server started.
+    monkeypatch.setattr(server, "history_file_original", None)
+    monkeypatch.setattr(server, "configured_profile", "Personal")
+    result = _run(server.call_tool("query-chrome-history", {"sql_statement": "SELECT url FROM urls"}))
+    assert json.loads(result[0].text)["rows"] == [{"url": "https://default.example/"}]
+    assert server.history_file_original == str(user_data / "Default" / "History")
+
+
+def test_cli_resolves_profile_by_display_name(user_data, monkeypatch):
+    monkeypatch.setattr(server.anyio, "run", lambda *a, **k: None)
     result = CliRunner().invoke(server.main, ["--profile", "me@work.example"])
     assert result.exit_code == 0, result.output
     assert server.history_file_original == str(user_data / "Profile 1" / "History")
