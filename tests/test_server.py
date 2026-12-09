@@ -209,3 +209,17 @@ def test_version_resolved_from_metadata():
     # but it must not still be the old hardcoded "0.1.0" string literal.
     assert server.__version__
     assert isinstance(server.__version__, str)
+
+
+def test_unreadable_source_gives_permission_hint(wired, monkeypatch):
+    real_open = open
+
+    def fake_open(path, *args, **kwargs):
+        if str(path) == server.history_file_original:
+            raise PermissionError(1, "Operation not permitted")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", fake_open)
+    monkeypatch.setattr(server.platform, "system", lambda: "Darwin")
+    with pytest.raises(RuntimeError, match="Full Disk Access"):
+        _run(server.fetch_from_sqlite("SELECT 1"))

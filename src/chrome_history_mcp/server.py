@@ -36,7 +36,26 @@ history_file_original = None
 history_file_tmp = str(_default_snapshot_path())
 
 
+def _check_readable(path: str) -> None:
+    # stat() succeeds on files macOS privacy protection (TCC) blocks, but open()
+    # fails with EPERM, which SQLite reports only as "unable to open database
+    # file". Probe with a plain open so the real cause reaches the user.
+    try:
+        with open(path, "rb"):
+            pass
+    except PermissionError as e:
+        hint = ""
+        if platform.system().lower() == "darwin":
+            hint = (
+                " macOS is blocking access to Chrome's data. Grant Full Disk Access to the app that "
+                f"launches this server (e.g. Claude) and to {os.path.realpath(sys.executable)} in System Settings > "
+                "Privacy & Security > Full Disk Access, then restart the server."
+            )
+        raise PermissionError(f"Cannot read Chrome history file {path}: {e.strerror}.{hint}") from e
+
+
 def _refresh_snapshot() -> None:
+    _check_readable(history_file_original)
     src_mtime = os.stat(history_file_original).st_mtime
     try:
         tmp_mtime = os.stat(history_file_tmp).st_mtime
