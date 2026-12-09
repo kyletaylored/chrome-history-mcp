@@ -3,7 +3,6 @@ import contextlib
 import json
 import os
 import sqlite3
-import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -228,7 +227,7 @@ def test_unreadable_source_gives_permission_hint(wired, monkeypatch):
 
     monkeypatch.setattr("builtins.open", fake_open)
     monkeypatch.setattr(server.platform, "system", lambda: "Darwin")
-    with pytest.raises(RuntimeError, match="Full Disk Access"):
+    with pytest.raises(RuntimeError, match="Files & Folders"):
         _run(server.fetch_from_sqlite("SELECT 1"))
 
 
@@ -374,7 +373,7 @@ def test_cli_unknown_profile_still_allows_explicit_profile(user_data, monkeypatc
 
 
 def test_unresolved_profile_is_retried_on_next_query(user_data, monkeypatch):
-    # e.g. the user creates the profile, or grants Full Disk Access, after the server started.
+    # e.g. the user creates the profile, or allows access to Chrome's data, after the server started.
     monkeypatch.setattr(server, "history_file_original", None)
     monkeypatch.setattr(server, "configured_profile", "Personal")
     result = _run(server.call_tool("query-chrome-history", {"sql_statement": "SELECT url FROM urls"}))
@@ -387,33 +386,3 @@ def test_cli_resolves_profile_by_display_name(user_data, monkeypatch):
     result = CliRunner().invoke(server.main, ["--profile", "me@work.example"])
     assert result.exit_code == 0, result.output
     assert server.history_file_original == str(user_data / "Profile 1" / "History")
-
-
-@pytest.mark.skipif(sys.platform != "darwin", reason="libproc is macOS-only")
-def test_macos_process_binary_is_running_image():
-    binary = server._macos_process_binary()
-    assert os.path.exists(binary)
-    # Never the venv symlink the process was started through.
-    assert binary != sys.executable
-
-
-def test_macos_process_binary_returns_app_bundle(monkeypatch):
-    image = b"/opt/homebrew/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python"
-
-    class FakeLibproc:
-        def proc_pidpath(self, pid, buf, size):
-            buf.value = image
-            return len(image)
-
-    monkeypatch.setattr(server.ctypes, "CDLL", lambda name: FakeLibproc())
-    assert server._macos_process_binary() == (
-        "/opt/homebrew/Frameworks/Python.framework/Versions/3.13/Resources/Python.app"
-    )
-
-
-def test_macos_process_binary_falls_back_without_libproc(monkeypatch):
-    def no_libproc(name):
-        raise OSError("not found")
-
-    monkeypatch.setattr(server.ctypes, "CDLL", no_libproc)
-    assert server._macos_process_binary() == os.path.realpath(sys.executable)

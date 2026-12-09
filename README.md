@@ -100,6 +100,8 @@ Default history-file locations:
 | Linux | `~/.config/google-chrome/<profile>/History` |
 | Windows | `%LOCALAPPDATA%\Google\Chrome\User Data\<profile>\History` |
 
+On macOS 27 and later, only Chrome can read Chrome's data folder by default, so queries fail with "Operation not permitted". To allow it, open System Settings > Privacy & Security > Files & Folders, turn on **Google Chrome** under Claude (or whichever app launches the server), and restart the server. The entry appears after the server's first attempt to read Chrome's data. This is narrower than Full Disk Access, which isn't needed.
+
 See [Chrome history file location](https://www.foxtonforensics.com/browser-history-examiner/chrome-history-location)
 for the full rundown.
 
