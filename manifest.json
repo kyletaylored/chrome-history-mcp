@@ -31,7 +31,7 @@
         "profile": {
             "type": "string",
             "title": "Chrome Profile",
-            "description": "Chrome profile directory name. Use 'Default' for your primary profile, or 'Profile 1' / 'Profile 2' / etc. for additional profiles.",
+            "description": "Which Chrome profile to read by default. Enter the name shown in Chrome's profile menu (e.g. 'Work'), the email signed in to it, or its folder name ('Default', 'Profile 1', ...). Leave as 'Default' for your main profile. Claude can also list your profiles and query any of them on request.",
             "default": "Default",
             "required": false
         }
