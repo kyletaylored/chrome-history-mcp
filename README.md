@@ -100,7 +100,7 @@ Default history-file locations:
 | Linux | `~/.config/google-chrome/<profile>/History` |
 | Windows | `%LOCALAPPDATA%\Google\Chrome\User Data\<profile>\History` |
 
-On macOS 27 and later, only Chrome can read Chrome's data folder by default, so queries fail with "Operation not permitted". To allow it, open System Settings > Privacy & Security > Files & Folders, turn on **Google Chrome** under Claude (or whichever app launches the server), and restart the server. The entry appears after the server's first attempt to read Chrome's data. This is narrower than Full Disk Access, which isn't needed.
+On macOS 27 and later, only Chrome can read Chrome's data folder by default, so queries fail with "Operation not permitted". macOS checks the app it holds responsible for the server, which for a Claude extension is `uv` rather than Claude; the error message names it. In System Settings > Privacy & Security, first try Files & Folders: turn on **Google Chrome** under that app (the entry appears after the server's first failed read). For an app such as a terminal that is enough, but for `uv` the toggle has no effect, so add uv's real binary under **Full Disk Access** instead, e.g. `/opt/homebrew/Cellar/uv/<version>/bin/uv` for Homebrew's uv (not the `/opt/homebrew/bin/uv` link). Homebrew upgrades change that path, so add the new one after upgrading uv. Then restart the server.
 
 See [Chrome history file location](https://www.foxtonforensics.com/browser-history-examiner/chrome-history-location)
 for the full rundown.
