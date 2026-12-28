@@ -6,7 +6,7 @@
 
 **Ask Claude about your Chrome browsing history.** Chrome History MCP is a local [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets Claude Desktop, Claude Code and other MCP clients answer questions from your Google Chrome history, using read-only SQL on a snapshot that stays on your machine. Useful for activity reconstruction, time-tracking backfill, "what did I research last week," and similar workflows.
 
-**Website:** [kyletaylored.github.io/chrome-history-mcp](https://kyletaylored.github.io/chrome-history-mcp/) · **Download:** [latest `.mcpb` for Claude Desktop](https://github.com/kyletaylored/chrome-history-mcp/releases/latest/download/chrome-history-mcp.mcpb)
+**Website:** [kyletaylored.com/chrome-history-mcp](https://kyletaylored.com/chrome-history-mcp/) · **Download:** [latest `.mcpb` for Claude Desktop](https://github.com/kyletaylored/chrome-history-mcp/releases/latest/download/chrome-history-mcp.mcpb)
 
 - **Lock-safe snapshots** via SQLite's online backup API, so it runs while Chrome is open.
 - **Read-only by construction**: the snapshot is opened with `mode=ro`, so any `INSERT`/`UPDATE`/`DELETE` the LLM might emit fails at the SQLite layer.
@@ -176,7 +176,7 @@ uv run poe inspect
 
 ### Website
 
-The marketing site at [kyletaylored.github.io/chrome-history-mcp](https://kyletaylored.github.io/chrome-history-mcp/) is a static [Astro](https://astro.build) site in `site/`. The `pages` workflow builds it on every pull request that touches it and deploys it to GitHub Pages on pushes to `main`. It reads the version number from `manifest.json`, so a release bump updates the site too.
+The marketing site at [kyletaylored.com/chrome-history-mcp](https://kyletaylored.com/chrome-history-mcp/) is a static [Astro](https://astro.build) site in `site/`. The `pages` workflow builds it on every pull request that touches it and deploys it to GitHub Pages on pushes to `main`. It reads the version number from `manifest.json`, so a release bump updates the site too.
 
 ```bash
 cd site
