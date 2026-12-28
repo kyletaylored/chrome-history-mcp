@@ -38,6 +38,9 @@ history_file_original = None
 history_file_tmp = str(_default_snapshot_path())
 configured_profile = "Default"
 
+# Appended to every error that lists profiles, so the model asks rather than guessing which profile was meant.
+ASK_WHICH_PROFILE = "Show these profiles to the user and ask which one(s) to search; don't pick one yourself."
+
 
 def _macos_responsible_app() -> str | None:
     """The app macOS checks Chrome-data access against for this process.
@@ -232,9 +235,12 @@ def resolve_profile(query: str, profiles: list[dict]) -> dict:
         return matches[0]
     if matches:
         options = "; ".join(_describe_profile(p) for p in matches)
-        raise ValueError(f"Chrome profile {query!r} is ambiguous: it matches {options}. Use the folder name instead.")
+        raise ValueError(
+            f"Chrome profile {query!r} is ambiguous: it matches {options}. {ASK_WHICH_PROFILE} "
+            "Then pass the chosen profile's folder name."
+        )
     available = "; ".join(_describe_profile(p) for p in profiles) or "none found"
-    raise ValueError(f"No Chrome profile matches {query!r}. Available profiles: {available}.")
+    raise ValueError(f"No Chrome profile matches {query!r}. Available profiles: {available}. {ASK_WHICH_PROFILE}")
 
 
 def _history_file_for_profile(query: str) -> str:
@@ -256,8 +262,8 @@ def _default_history_file() -> str:
             history_file_original = _history_file_for_profile(configured_profile)
         except ValueError as e:
             raise ValueError(
-                f"The configured Chrome profile doesn't match. {e} Pass one of them as `profile`, or change the "
-                "Chrome Profile setting."
+                f"The configured Chrome profile doesn't match. {e} Pass each profile the user picks as `profile`, "
+                "or suggest they change the Chrome Profile setting."
             ) from e
     return history_file_original
 
@@ -271,8 +277,11 @@ async def list_tools() -> list[types.Tool]:
                 "Connection is opened read-only — INSERT/UPDATE/DELETE will fail. "
                 f"Results are capped at {MAX_ROWS} rows; the payload includes "
                 "`row_count` and a `truncated` flag. "
-                "Queries the configured Chrome profile unless `profile` is given; call "
-                "list-chrome-profiles to see which profiles exist. "
+                "Queries the configured Chrome profile unless `profile` is given. "
+                "Unless the user has named a profile, call list-chrome-profiles first: if more than one profile "
+                "has history, show them to the user and ask which one(s) to search before querying, and reuse "
+                "that choice for the rest of the conversation. To search several profiles, run the query once "
+                "per profile. "
                 "Timestamps (last_visit_time, visit_time) use Chrome's WebKit format: "
                 "microseconds since 1601-01-01 UTC — NOT Unix epoch. "
                 "Always convert them in your SQL using: "
@@ -324,7 +333,8 @@ async def list_tools() -> list[types.Tool]:
             description=(
                 "List the Chrome profiles on this machine: folder name, the name shown in Chrome's profile "
                 "menu, signed-in email, whether it has any history, and which one query-chrome-history uses "
-                "by default. Pass any of these identifiers as `profile` to query-chrome-history."
+                "by default. Pass any of these identifiers as `profile` to query-chrome-history. When the user "
+                "hasn't said which profile to search and more than one has history, show them this list and ask."
             ),
             inputSchema={"type": "object", "properties": {}},
         ),
@@ -342,7 +352,8 @@ async def call_tool(
             # Fixed text rather than the exception message: the profiles below already say what's available.
             payload["default_profile_error"] = (
                 f"The configured Chrome profile {configured_profile!r} doesn't match any profile listed here. "
-                "Pass one of them as `profile`, or change the Chrome Profile setting."
+                f"{ASK_WHICH_PROFILE} Pass each one they pick as `profile`, or suggest they change the Chrome "
+                "Profile setting."
             )
         payload["profiles"] = [
             {

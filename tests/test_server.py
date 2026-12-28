@@ -437,3 +437,28 @@ def test_unreadable_source_hint_without_responsible_app(wired, monkeypatch):
     monkeypatch.setattr(server, "_macos_responsible_app", lambda: None)
     with pytest.raises(RuntimeError, match="allow the app that launches this server"):
         _run(server.fetch_from_sqlite("SELECT 1"))
+
+
+def test_profile_errors_tell_the_model_to_ask(user_data):
+    profiles = server.list_profiles()
+    with pytest.raises(ValueError) as unknown:
+        server.resolve_profile("Nope", profiles)
+    with pytest.raises(ValueError) as ambiguous:
+        server.resolve_profile("WORK", profiles)
+    for exc in (unknown, ambiguous):
+        assert server.ASK_WHICH_PROFILE in str(exc.value)
+
+
+def test_unmatched_setting_tells_the_model_to_ask(user_data, monkeypatch):
+    monkeypatch.setattr(server, "history_file_original", None)
+    monkeypatch.setattr(server, "configured_profile", "typo")
+    listing = json.loads(_run(server.call_tool("list-chrome-profiles", {}))[0].text)
+    assert server.ASK_WHICH_PROFILE in listing["default_profile_error"]
+    with pytest.raises(ValueError, match="ask which one"):
+        server._default_history_file()
+
+
+def test_tool_descriptions_say_to_ask_which_profile():
+    tools = {t.name: t.description for t in _run(server.list_tools())}
+    assert "ask which one(s) to search before querying" in tools["query-chrome-history"]
+    assert "show them this list and ask" in tools["list-chrome-profiles"]
