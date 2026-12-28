@@ -1,0 +1,256 @@
+---
+import Base from "../layouts/Base.astro";
+import { site } from "../site";
+
+const title = "Chrome History MCP: ask Claude about your browsing history";
+const description =
+  "Free, open-source MCP server that lets Claude answer questions from your Chrome history with read-only SQL. Runs locally, one-click install for Claude Desktop.";
+
+const prompts = [
+  "What were the top 10 sites I visited yesterday?",
+  "Find pages I visited last week whose titles mention kubernetes.",
+  "How many unique URLs from github.com are in my history?",
+  "What did I research for the Q3 planning doc on Tuesday?",
+];
+
+const features = [
+  {
+    title: "Stays on your computer",
+    body: "The server reads a snapshot of Chrome's History database on your machine. There's no account, no cloud service, and no telemetry.",
+  },
+  {
+    title: "Read-only by design",
+    body: "The snapshot is opened read-only, so any INSERT, UPDATE or DELETE fails inside SQLite. Your real history file is never modified.",
+  },
+  {
+    title: "Works while Chrome is open",
+    body: "SQLite's backup API takes a consistent copy even though Chrome keeps the database locked, so you never need to quit your browser.",
+  },
+  {
+    title: "Every Chrome profile",
+    body: "Pick a profile by the name in Chrome's profile menu, by its email, or by folder. If you have several, Claude asks which to search.",
+  },
+  {
+    title: "Real SQL, sensible limits",
+    body: "Claude writes SQL against Chrome's urls and visits tables. Results are capped at 1,000 rows and flagged when truncated.",
+  },
+  {
+    title: "Any MCP client",
+    body: "One-click install for Claude Desktop, one command for Claude Code, and a standard stdio config for other MCP clients.",
+  },
+];
+
+const faqs = [
+  {
+    q: "Does my browsing history leave my computer?",
+    a: "The server and the history snapshot stay on your computer. The rows a query returns are sent to the AI assistant you're using, the same as anything else you share in a chat, so ask for what you're comfortable sharing.",
+  },
+  {
+    q: "Can it change or delete my history?",
+    a: "No. It queries a separate snapshot that is opened read-only, and SQLite rejects any statement that would write to it. Chrome's own History file is only ever read.",
+  },
+  {
+    q: "Do I need to close Chrome?",
+    a: "No. The snapshot is taken with SQLite's online backup API, which works while Chrome is running and holding its database lock.",
+  },
+  {
+    q: "Which operating systems and apps does it support?",
+    a: "macOS, Windows and Linux, with Google Chrome. It works with Claude Desktop, Claude Code and any other client that speaks the Model Context Protocol over stdio.",
+  },
+  {
+    q: "Why do I get \"Operation not permitted\" on macOS?",
+    a: "macOS 27 and later only let Chrome read Chrome's data folder by default. The error names the app macOS checks, which for the Claude Desktop extension is uv. Add that uv binary under System Settings > Privacy & Security > Full Disk Access, then restart the extension.",
+  },
+  {
+    q: "What does it cost?",
+    a: "Nothing. It's open source under the Apache 2.0 license.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: site.name,
+    description,
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "macOS, Windows, Linux",
+    softwareVersion: site.version,
+    downloadUrl: site.download,
+    url: new URL(import.meta.env.BASE_URL, Astro.site).href,
+    license: "https://www.apache.org/licenses/LICENSE-2.0",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    author: { "@type": "Person", name: site.author, url: "https://github.com/kyletaylored" },
+    sameAs: [site.repo],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+
+const manualConfig = `{
+  "mcpServers": {
+    "chrome-history": {
+      "command": "uv",
+      "args": ["run", "--directory", "/absolute/path/to/chrome-history-mcp", "chrome-history-mcp"]
+    }
+  }
+}`;
+
+const sampleSql = `SELECT
+  url,
+  title,
+  datetime(
+    last_visit_time / 1000000 - 11644473600,
+    'unixepoch', 'localtime'
+  ) AS visited_at
+FROM urls
+ORDER BY last_visit_time DESC
+LIMIT 10;`;
+---
+
+<Base title={title} description={description} jsonLd={jsonLd}>
+  <section class="hero">
+    <div class="container hero-inner">
+      <div class="hero-copy">
+        <p class="pill">Free and open source · v{site.version}</p>
+        <h1>Ask Claude about your Chrome history</h1>
+        <p class="lead">
+          Chrome History MCP is a local <abbr title="Model Context Protocol">MCP</abbr> server that lets Claude and
+          other AI assistants answer questions from your browsing history, using read-only SQL on a snapshot that never
+          leaves your machine.
+        </p>
+        <div class="cta-row">
+          <a class="button primary" href={site.download}>Download for Claude Desktop</a>
+          <a class="button" href={site.repo}>View on GitHub</a>
+        </div>
+        <p class="fine-print">Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>. Works on macOS, Windows and Linux.</p>
+      </div>
+      <figure class="chat" aria-label="Example questions you can ask">
+        <figcaption class="chat-title">Try asking</figcaption>
+        <ul class="prompts">
+          {prompts.map((p) => <li>{p}</li>)}
+        </ul>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" id="how-it-works" aria-labelledby="how-heading">
+    <div class="container">
+      <h2 id="how-heading">How it works</h2>
+      <p class="section-lead">
+        When you ask a question, Claude writes a SQL query and runs it through the server's
+        <code>query-chrome-history</code> tool. The server copies Chrome's History database to a private temporary
+        snapshot, runs the query read-only, and returns the matching rows.
+      </p>
+      <ul class="features">
+        {
+          features.map((f) => (
+            <li class="card">
+              <h3>{f.title}</h3>
+              <p>{f.body}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <div class="split">
+        <div>
+          <h3>A query Claude might write</h3>
+          <p>
+            Chrome stores times as microseconds since 1601. The tool's description teaches Claude how to convert them,
+            so you get readable dates.
+          </p>
+        </div>
+        <pre class="code" aria-label="Example SQL query"><code>{sampleSql}</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section alt" id="install" aria-labelledby="install-heading">
+    <div class="container">
+      <h2 id="install-heading">Install in about a minute</h2>
+      <ol class="steps">
+        <li class="card">
+          <h3>Install uv</h3>
+          <p>The server runs with <a href="https://docs.astral.sh/uv/">uv</a>, which fetches its Python dependencies for you.</p>
+          <pre class="code"><code>brew install uv</code></pre>
+          <p class="muted">On Windows or Linux, follow <a href="https://docs.astral.sh/uv/getting-started/installation/">uv's install guide</a>.</p>
+        </li>
+        <li class="card">
+          <h3>Add it to Claude Desktop</h3>
+          <p>
+            <a href={site.download}>Download chrome-history-mcp.mcpb</a> and double-click it. Claude Desktop opens its
+            extension installer.
+          </p>
+        </li>
+        <li class="card">
+          <h3>Pick a Chrome profile</h3>
+          <p>
+            Leave it as <code>Default</code>, or enter the name from Chrome's profile menu, its email, or its folder name.
+            Then ask Claude about your history.
+          </p>
+        </li>
+      </ol>
+
+      <div class="more-install">
+        <details>
+          <summary>Use it with Claude Code</summary>
+          <p>Clone the repository and register the server from inside it:</p>
+          <pre class="code"><code>git clone {site.repo}.git
+cd chrome-history-mcp
+uv run poe install-cc</code></pre>
+        </details>
+        <details>
+          <summary>Configure another MCP client manually</summary>
+          <p>Clone the repository, then add this to your client's MCP config, for example Claude Desktop's <code>claude_desktop_config.json</code>:</p>
+          <pre class="code"><code>{manualConfig}</code></pre>
+        </details>
+        <details>
+          <summary>macOS 27: “Operation not permitted”</summary>
+          <p>
+            macOS 27 and later only let Chrome read Chrome's data folder by default. The error message names the app
+            macOS checks. For the Claude Desktop extension that's <code>uv</code>, and its Files &amp; Folders toggle has
+            no effect, so add uv's real binary under <strong>System Settings › Privacy &amp; Security › Full Disk
+            Access</strong>. For Homebrew that's <code>/opt/homebrew/Cellar/uv/&lt;version&gt;/bin/uv</code>, not the
+            <code>/opt/homebrew/bin/uv</code> link. Restart the extension afterwards, and add the new path again after
+            upgrading uv.
+          </p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="faq-heading">
+    <div class="container narrow">
+      <h2 id="faq-heading">Frequently asked questions</h2>
+      <div class="faq">
+        {
+          faqs.map((f) => (
+            <details>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="section cta-band" aria-labelledby="cta-heading">
+    <div class="container narrow center">
+      <h2 id="cta-heading">Your history, one question away</h2>
+      <p>Install the extension, then ask Claude what you were working on.</p>
+      <div class="cta-row center">
+        <a class="button primary" href={site.download}>Download for Claude Desktop</a>
+        <a class="button" href={site.releases}>Release notes</a>
+      </div>
+    </div>
+  </section>
+</Base>

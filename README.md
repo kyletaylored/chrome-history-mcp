@@ -1,20 +1,22 @@
-# chrome-history-mcp
+# Chrome History MCP
 
-An MCP server that exposes your local Chrome browsing history to LLMs through a
-single read-only SQL tool. Useful for activity reconstruction, time-tracking
-backfill, "what did I research last week," and similar workflows.
+[![Latest release](https://img.shields.io/github/v/release/kyletaylored/chrome-history-mcp)](https://github.com/kyletaylored/chrome-history-mcp/releases/latest)
+[![CI](https://github.com/kyletaylored/chrome-history-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/kyletaylored/chrome-history-mcp/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/github/license/kyletaylored/chrome-history-mcp)](LICENSE)
 
-- **Lock-safe snapshots** via SQLite's online backup API — runs while Chrome is open.
-- **Read-only by construction** — the snapshot is opened with `mode=ro`, so any
-  `INSERT`/`UPDATE`/`DELETE` the LLM might emit fails at the SQLite layer.
-- **Result cap** at 1000 rows with a `truncated` flag, so unbounded queries
-  don't blow up the response.
-- **One tool**, `query-chrome-history`, with the `urls` + `visits` schema
-  inlined in its description so the LLM has what it needs to write SQL.
-- **Stays local** — the snapshot lives in your system tempdir under your UID;
-  nothing leaves your machine.
+**Ask Claude about your Chrome browsing history.** Chrome History MCP is a local [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets Claude Desktop, Claude Code and other MCP clients answer questions from your Google Chrome history, using read-only SQL on a snapshot that stays on your machine. Useful for activity reconstruction, time-tracking backfill, "what did I research last week," and similar workflows.
 
-![screenshot](snapshot.png)
+**Website:** [kyletaylored.github.io/chrome-history-mcp](https://kyletaylored.github.io/chrome-history-mcp/) · **Download:** [latest `.mcpb` for Claude Desktop](https://github.com/kyletaylored/chrome-history-mcp/releases/latest/download/chrome-history-mcp.mcpb)
+
+- **Lock-safe snapshots** via SQLite's online backup API, so it runs while Chrome is open.
+- **Read-only by construction**: the snapshot is opened with `mode=ro`, so any `INSERT`/`UPDATE`/`DELETE` the LLM might emit fails at the SQLite layer.
+- **Every Chrome profile**: pick one by its display name, email or folder, and Claude asks which to search when you have several.
+- **Result cap** at 1000 rows with a `truncated` flag, so unbounded queries don't blow up the response.
+- **Two tools**: `query-chrome-history`, with the `urls` + `visits` schema inlined in its description so the LLM has what it needs to write SQL, and `list-chrome-profiles`.
+- **Stays local**: the snapshot lives in your system tempdir under your UID. Only the rows a query returns are shared with your AI assistant.
+- **Cross-platform**: macOS, Windows and Linux.
+
+![Chrome History MCP: ask Claude about your Chrome history](site/public/og.png)
 
 Once installed, ask the model things like:
 
@@ -170,6 +172,18 @@ terminal running:
 
 ```bash
 uv run poe inspect
+```
+
+### Website
+
+The marketing site at [kyletaylored.github.io/chrome-history-mcp](https://kyletaylored.github.io/chrome-history-mcp/) is a static [Astro](https://astro.build) site in `site/`. The `pages` workflow builds it on every pull request that touches it and deploys it to GitHub Pages on pushes to `main`. It reads the version number from `manifest.json`, so a release bump updates the site too.
+
+```bash
+cd site
+npm ci
+npm run dev       # local preview at http://localhost:4321/chrome-history-mcp/
+npm run build     # static output in site/dist
+npm run og        # re-render public/og.png from og/og.html (needs Google Chrome)
 ```
 
 ### Releasing

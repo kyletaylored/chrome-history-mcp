@@ -29,8 +29,9 @@ dist/
 *.mcpb
 *.dxt
 
-# Project planning (not extension content)
+# Project planning and the marketing site (not extension content)
 prd.md
+site/
 
 # OS junk
 .DS_Store
