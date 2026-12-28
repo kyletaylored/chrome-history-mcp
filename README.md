@@ -34,34 +34,48 @@ page and double-click it. Claude Desktop's Extensions UI walks you through:
 1. **Chrome Profile** — defaults to `Default`. Enter the name shown in Chrome's profile menu (e.g. `Work`), the email signed in to it, or its folder name (`Profile 1`). You can change this later in the extension settings.
 2. **Install** — confirms the install and registers the `query-chrome-history` and `list-chrome-profiles` tools.
 
-Requires `uv` on your `PATH` — `brew install uv` on macOS, or see
-[astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/).
+Requires `uv` on your `PATH` — `brew install uv` on macOS, or see [astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+### As an unpacked extension (if double-click installs are blocked)
+
+Some organizations stop Claude Desktop from installing extensions by double-click. You can install the same extension from a folder instead:
+
+1. Download [`chrome-history-mcp.mcpb`](https://github.com/kyletaylored/chrome-history-mcp/releases/latest/download/chrome-history-mcp.mcpb).
+2. Unzip it into a folder (a `.mcpb` file is a zip archive). On Windows, rename it to `.zip` and choose **Extract All**.
+
+   ```bash
+   unzip ~/Downloads/chrome-history-mcp.mcpb -d ~/Downloads/chrome-history-mcp
+   ```
+
+3. In Claude Desktop, open **Settings › Extensions › Advanced settings** and, under **Extension developer**, click **Install unpacked extension**.
+4. Choose the folder you unzipped, the one that contains `manifest.json`. Claude copies it into its own extensions folder, so you can delete the unzipped copy afterwards.
 
 ### In Claude Code
 
-From the cloned repo:
+One command registers the server for all your projects. `uvx` runs it straight from GitHub, so there's nothing to clone:
 
 ```bash
-uv run poe install-cc
+claude mcp add --scope user chrome-history -- uvx --from git+https://github.com/kyletaylored/chrome-history-mcp chrome-history-mcp
 ```
 
-This runs `claude mcp add chrome-history -- uv run --directory "$PWD" chrome-history-mcp`.
-The tool is then available in any Claude Code session.
+Start a new Claude Code session to use it. To pin a release, add its tag to the URL, e.g. `git+https://github.com/kyletaylored/chrome-history-mcp@v0.2.0`. The [website](https://kyletaylored.com/chrome-history-mcp/#claude-code) also has a prompt you can paste into Claude Code to have it do the setup and check the connection.
 
-### Manually (Claude Desktop config)
+From a clone of the repo, `uv run poe install-cc` registers your working copy instead.
+
+### Manually (Claude Desktop or another MCP client)
 
 ```json
 {
   "mcpServers": {
     "chrome-history": {
-      "command": "uv",
-      "args": ["run", "--directory", "/absolute/path/to/chrome-history-mcp", "chrome-history-mcp"]
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/kyletaylored/chrome-history-mcp", "chrome-history-mcp"]
     }
   }
 }
 ```
 
-Drop that into your Claude Desktop config and restart the app:
+Desktop apps don't always see your shell's `PATH`; if the client can't find `uvx`, replace it with the full path that `command -v uvx` prints. To read a profile other than Default, add `"--profile", "Work"` to `args`. For Claude Desktop, drop that into its config and restart the app:
 
 | OS | Config path |
 |---|---|
@@ -102,7 +116,7 @@ Default history-file locations:
 | Linux | `~/.config/google-chrome/<profile>/History` |
 | Windows | `%LOCALAPPDATA%\Google\Chrome\User Data\<profile>\History` |
 
-On macOS 27 and later, only Chrome can read Chrome's data folder by default, so queries fail with "Operation not permitted". macOS checks the app it holds responsible for the server, which for a Claude extension is `uv` rather than Claude; the error message names it. In System Settings > Privacy & Security, first try Files & Folders: turn on **Google Chrome** under that app (the entry appears after the server's first failed read). For an app such as a terminal that is enough, but for `uv` the toggle has no effect, so add uv's real binary under **Full Disk Access** instead, e.g. `/opt/homebrew/Cellar/uv/<version>/bin/uv` for Homebrew's uv (not the `/opt/homebrew/bin/uv` link). Homebrew upgrades change that path, so add the new one after upgrading uv. Then restart the server.
+On macOS 27 and later, only Chrome can read Chrome's data folder by default, so queries fail with "Operation not permitted". macOS checks the app it holds responsible for the server, and the error message names it: `uv` for the Claude Desktop extension, `uvx` for the manual config, or the app you run Claude Code in. In System Settings > Privacy & Security, first try Files & Folders: turn on **Google Chrome** under that app (the entry appears after the server's first failed read). For an app such as a terminal that is enough, but for `uv` or `uvx` the toggle has no effect, so add the program under **Full Disk Access** instead. Full Disk Access needs the real file, not a link such as Homebrew's `/opt/homebrew/bin/uv`, so get its path with `realpath "$(command -v uv)"` (or `uvx`); if you have more than one uv installed, go by the path in the error. In the Full Disk Access file picker, press ⌘⇧G to paste the path. The path can change when uv is upgraded, so add the new one if the error comes back. Then restart the server.
 
 See [Chrome history file location](https://www.foxtonforensics.com/browser-history-examiner/chrome-history-location)
 for the full rundown.

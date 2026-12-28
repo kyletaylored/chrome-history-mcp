@@ -59,7 +59,11 @@ const faqs = [
   },
   {
     q: "Why do I get \"Operation not permitted\" on macOS?",
-    a: "macOS 27 and later only let Chrome read Chrome's data folder by default. The error names the app macOS checks, which for the Claude Desktop extension is uv. Add that uv binary under System Settings > Privacy & Security > Full Disk Access, then restart the extension.",
+    a: "macOS 27 and later only let Chrome read Chrome's data folder by default, and the error names the program macOS checks: uv for the Claude Desktop extension, uvx for a manual config, or the app you run Claude Code in. For an app such as a terminal, turn on Google Chrome under it in System Settings > Privacy & Security > Files & Folders. For uv or uvx that toggle has no effect, so add the program under Full Disk Access instead, using the real path that realpath \"$(command -v uv)\" (or uvx) prints, since Full Disk Access ignores links. Then restart the server.",
+  },
+  {
+    q: "My organization blocks installing extensions by double-click. What can I do?",
+    a: "Unzip the .mcpb file into a folder and choose that folder under Claude Desktop's Settings > Extensions > Advanced settings > Install unpacked extension. If extensions are blocked entirely, add the server to your MCP config file or to Claude Code instead.",
   },
   {
     q: "What does it cost?",
@@ -95,14 +99,31 @@ const jsonLd = [
   },
 ];
 
+// Runs the server straight from the repository with uvx, so nothing needs cloning.
+const gitSource = `git+${site.repo}`;
+
+const claudeCodeCommand = `claude mcp add --scope user chrome-history -- uvx --from ${gitSource} chrome-history-mcp`;
+
+const setupPrompt = `Install the Chrome History MCP server (${site.repo}) in Claude Code for me.
+
+1. Check that uv is installed by running \`uv --version\`. If it isn't, show me how to install it from https://docs.astral.sh/uv/getting-started/installation/ and stop.
+2. Register the server for all my projects:
+   ${claudeCodeCommand}
+3. Run \`claude mcp list\` and confirm that chrome-history is connected. If it isn't, show me the error.
+4. Tell me to start a new Claude Code session, where I can ask about my Chrome history. On macOS 27 or later, if a query fails with "Operation not permitted", explain the permission the error message describes, and leave changing System Settings to me.`;
+
 const manualConfig = `{
   "mcpServers": {
     "chrome-history": {
-      "command": "uv",
-      "args": ["run", "--directory", "/absolute/path/to/chrome-history-mcp", "chrome-history-mcp"]
+      "command": "uvx",
+      "args": ["--from", "${gitSource}", "chrome-history-mcp"]
     }
   }
 }`;
+
+const unzipCommand = "unzip ~/Downloads/chrome-history-mcp.mcpb -d ~/Downloads/chrome-history-mcp";
+
+const realpathCommand = `realpath "$(command -v uv)"`;
 
 const sampleSql = `SELECT
   url,
@@ -146,7 +167,7 @@ LIMIT 10;`;
     <div class="container">
       <h2 id="how-heading">How it works</h2>
       <p class="section-lead">
-        When you ask a question, Claude writes a SQL query and runs it through the server's
+        When you ask a question, Claude writes a SQL query and runs it through the server's{" "}
         <code>query-chrome-history</code> tool. The server copies Chrome's History database to a private temporary
         snapshot, runs the query read-only, and returns the matching rows.
       </p>
@@ -189,6 +210,7 @@ LIMIT 10;`;
             <a href={site.download}>Download chrome-history-mcp.mcpb</a> and double-click it. Claude Desktop opens its
             extension installer.
           </p>
+          <p class="muted">Blocked by your organization? <a href="#unpacked">Install it unpacked</a> instead.</p>
         </li>
         <li class="card">
           <h3>Pick a Chrome profile</h3>
@@ -199,31 +221,92 @@ LIMIT 10;`;
         </li>
       </ol>
 
+      <h3 class="subhead" id="claude-code">Using Claude Code?</h3>
+      <div class="setup-grid">
+        <div class="card">
+          <h4>Let Claude set it up</h4>
+          <p>Paste this prompt into Claude Code. It checks for uv, registers the server and confirms it connects.</p>
+          <pre class="code prompt" id="setup-prompt"><code>{setupPrompt}</code></pre>
+          <button type="button" class="button primary" data-copy="setup-prompt" hidden>Copy prompt</button>
+        </div>
+        <div class="card">
+          <h4>Or run one command</h4>
+          <p>Registers the server for all your projects. uvx runs it straight from GitHub, so there's nothing to clone.</p>
+          <div class="snippet">
+            <pre class="code wrap" id="cc-command"><code>{claudeCodeCommand}</code></pre>
+            <button type="button" class="copy" data-copy="cc-command" aria-label="Copy command" hidden>Copy</button>
+          </div>
+          <p class="muted">Start a new Claude Code session afterwards to use it.</p>
+        </div>
+      </div>
+
       <div class="more-install">
-        <details>
-          <summary>Use it with Claude Code</summary>
-          <p>Clone the repository and register the server from inside it:</p>
-          <pre class="code"><code>git clone {site.repo}.git
-cd chrome-history-mcp
-uv run poe install-cc</code></pre>
+        <details id="unpacked">
+          <summary>Install as an unpacked extension (if double-click installs are blocked)</summary>
+          <p>
+            Some organizations stop Claude Desktop from installing extensions by double-click. You can still install the
+            same extension from a folder:
+          </p>
+          <ol class="numbered">
+            <li><a href={site.download}>Download chrome-history-mcp.mcpb</a>.</li>
+            <li>
+              Unzip it into a folder. A <code>.mcpb</code> file is a zip archive, so on macOS or Linux run:
+              <div class="snippet">
+                <pre class="code wrap" id="unzip-command"><code>{unzipCommand}</code></pre>
+                <button type="button" class="copy" data-copy="unzip-command" aria-label="Copy command" hidden>Copy</button>
+              </div>
+              On Windows, rename it to <code>.zip</code> and choose <strong>Extract All</strong>.
+            </li>
+            <li>
+              In Claude Desktop, open <strong>Settings › Extensions › Advanced settings</strong> and, under{" "}
+              <strong>Extension developer</strong>, click <strong>Install unpacked extension</strong>.
+            </li>
+            <li>
+              Choose the folder you unzipped, the one that contains <code>manifest.json</code>. Claude copies it into its
+              own extensions folder, so you can delete the unzipped copy afterwards.
+            </li>
+          </ol>
+          <p class="muted">If your organization blocks extensions entirely, use Claude Code or the manual config below.</p>
         </details>
         <details>
-          <summary>Configure another MCP client manually</summary>
-          <p>Clone the repository, then add this to your client's MCP config, for example Claude Desktop's <code>claude_desktop_config.json</code>:</p>
-          <pre class="code"><code>{manualConfig}</code></pre>
+          <summary>Configure Claude Desktop or another MCP client manually</summary>
+          <p>Add this to your client's MCP config, for example Claude Desktop's <code>claude_desktop_config.json</code>:</p>
+          <div class="snippet">
+            <pre class="code" id="manual-config"><code>{manualConfig}</code></pre>
+            <button type="button" class="copy" data-copy="manual-config" aria-label="Copy config" hidden>Copy</button>
+          </div>
+          <p>
+            Desktop apps don't always see your shell's <code>PATH</code>. If the client can't find <code>uvx</code>, replace
+            it with the full path that <code>command -v uvx</code> prints. To read a profile other than Default, add{" "}
+            <code>"--profile", "Work"</code> to <code>args</code>.
+          </p>
         </details>
-        <details>
+        <details id="macos-permission">
           <summary>macOS 27: “Operation not permitted”</summary>
           <p>
-            macOS 27 and later only let Chrome read Chrome's data folder by default. The error message names the app
-            macOS checks. For the Claude Desktop extension that's <code>uv</code>, and its Files &amp; Folders toggle has
-            no effect, so add uv's real binary under <strong>System Settings › Privacy &amp; Security › Full Disk
-            Access</strong>. For Homebrew that's <code>/opt/homebrew/Cellar/uv/&lt;version&gt;/bin/uv</code>, not the
-            <code>/opt/homebrew/bin/uv</code> link. Restart the extension afterwards, and add the new path again after
-            upgrading uv.
+            macOS 27 and later only let Chrome read Chrome's data folder by default. The error message names the program
+            macOS checks: <code>uv</code> for the Claude Desktop extension, <code>uvx</code> for the manual config, or
+            the app you run Claude Code in.
+          </p>
+          <p>
+            For an app such as a terminal, turn on <strong>Google Chrome</strong> under it in <strong>System Settings ›
+            Privacy &amp; Security › Files &amp; Folders</strong>. For <code>uv</code> or <code>uvx</code> that toggle has
+            no effect, so add the program under <strong>Full Disk Access</strong> instead. Full Disk Access needs the real
+            file rather than a link such as Homebrew's, so get its path with:
+          </p>
+          <div class="snippet">
+            <pre class="code wrap" id="realpath-command"><code>{realpathCommand}</code></pre>
+            <button type="button" class="copy" data-copy="realpath-command" aria-label="Copy command" hidden>Copy</button>
+          </div>
+          <p>
+            Use <code>uvx</code> in place of <code>uv</code> if that's what the error names, and if you have more than one
+            uv installed, go by the path in the error. In Full Disk Access, click <strong>+</strong>, press{" "}
+            <kbd>⌘</kbd><kbd>⇧</kbd><kbd>G</kbd>, paste the path and choose <strong>Open</strong>. Restart the server
+            afterwards, and add the new path again after upgrading uv if it changes.
           </p>
         </details>
       </div>
+      <p class="sr-only" aria-live="polite" id="copy-status"></p>
     </div>
   </section>
 
@@ -254,3 +337,37 @@ uv run poe install-cc</code></pre>
     </div>
   </section>
 </Base>
+
+<script>
+  // Copy buttons stay hidden unless the clipboard API is available, so the page works the same without JavaScript.
+  const status = document.getElementById("copy-status");
+  if (navigator.clipboard) {
+    for (const button of document.querySelectorAll<HTMLButtonElement>("button[data-copy]")) {
+      const label = button.textContent ?? "";
+      button.hidden = false;
+      button.addEventListener("click", async () => {
+        const source = document.getElementById(button.dataset.copy ?? "");
+        if (!source) return;
+        try {
+          await navigator.clipboard.writeText(source.textContent ?? "");
+          button.textContent = "Copied";
+          if (status) status.textContent = "Copied to clipboard";
+        } catch {
+          button.textContent = "Copy failed";
+        }
+        setTimeout(() => {
+          button.textContent = label;
+          if (status) status.textContent = "";
+        }, 2000);
+      });
+    }
+  }
+
+  // Open a collapsed section when a link such as #unpacked points at it.
+  function openTarget() {
+    const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    if (target instanceof HTMLDetailsElement) target.open = true;
+  }
+  openTarget();
+  window.addEventListener("hashchange", openTarget);
+</script>

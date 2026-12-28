@@ -495,6 +495,108 @@ details > pre {
   color: var(--muted);
 }
 
+/* Claude Code setup and copyable snippets */
+[hidden] {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.subhead {
+  font-size: 1.35rem;
+  margin: 8px 0 16px;
+}
+
+h4 {
+  font-size: 1.05rem;
+  margin: 0 0 8px;
+}
+
+.setup-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 32px;
+  align-items: start;
+}
+
+.setup-grid .card p {
+  color: var(--muted);
+}
+
+.code.prompt,
+.code.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code.prompt + .button {
+  margin-top: 2px;
+}
+
+.snippet {
+  position: relative;
+}
+
+.snippet .code {
+  padding-right: 76px;
+}
+
+.copy {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background: rgb(255 255 255 / 0.08);
+  color: var(--code-text);
+  font: 600 0.8rem var(--font);
+  cursor: pointer;
+}
+
+.copy:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.numbered {
+  margin: 0 0 16px;
+  padding-left: 1.4em;
+}
+
+.numbered li {
+  margin-bottom: 10px;
+  padding-left: 4px;
+}
+
+.numbered .snippet {
+  margin: 8px 0;
+}
+
+.numbered .snippet .code {
+  margin: 0;
+}
+
+kbd {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  padding: 1px 6px;
+  margin: 0 1px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--bg-alt);
+}
+
 /* Closing call to action */
 .cta-band {
   border-top: 1px solid var(--border);
@@ -519,6 +621,10 @@ details > pre {
   .hero-inner,
   .split {
     grid-template-columns: 1fr;
+  }
+
+  .setup-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .features,
