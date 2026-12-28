@@ -29,10 +29,8 @@ Once installed, ask the model things like:
 Grab the latest `chrome-history-mcp.mcpb` from the [Releases](https://github.com/kyletaylored/chrome-history-mcp/releases)
 page and double-click it. Claude Desktop's Extensions UI walks you through:
 
-1. **Chrome Profile** — defaults to `Default`. If you use a separate work
-   profile, enter its directory name (e.g. `Profile 1`, `Profile 2`).
-   You can change this later in the extension settings.
-2. **Install** — confirms the install and registers the tool.
+1. **Chrome Profile** — defaults to `Default`. Enter the name shown in Chrome's profile menu (e.g. `Work`), the email signed in to it, or its folder name (`Profile 1`). You can change this later in the extension settings.
+2. **Install** — confirms the install and registers the `query-chrome-history` and `list-chrome-profiles` tools.
 
 Requires `uv` on your `PATH` — `brew install uv` on macOS, or see
 [astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/).
@@ -90,7 +88,9 @@ uv run chrome-history-mcp [--profile NAME] [--path FILE] [--verbose]
 
 Profile names and emails come from the `Local State` file in Chrome's user data folder (the parent of the profile folders below). You never need to look up a profile's folder name yourself: ask Claude something like "check my Work profile's history" and it will find the profile.
 
-If the configured profile doesn't match anything (say, a typo in the setting), the server still starts. Queries that don't pass `profile` return an error listing the available profiles, so Claude can tell you what to fix or query the right profile directly.
+If you have more than one Chrome profile with history and don't say which one to search, Claude lists them and asks which one(s) you mean, then remembers your choice for the rest of the conversation. To search several, it runs the query once per profile.
+
+If the configured profile doesn't match anything (say, a typo in the setting), the server still starts. Queries that don't pass `profile` return an error listing the available profiles and telling Claude to ask you which to search, rather than guess. The same goes for an ambiguous name, such as `work` matching both "Work" and "work".
 
 Default history-file locations:
 
