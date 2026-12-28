@@ -39,39 +39,45 @@ history_file_tmp = str(_default_snapshot_path())
 configured_profile = "Default"
 
 
-def _macos_process_binary() -> str:
-    """The binary macOS checks Full Disk Access against for this process.
+def _macos_responsible_app() -> str | None:
+    """The app macOS checks Chrome-data access against for this process.
 
-    sys.executable is a venv symlink, and even its real path (e.g. Homebrew's bin/python3.13) is only a launcher:
-    framework builds re-exec into Python.app, so ask the kernel for the running image instead. Returns the
-    enclosing .app bundle when there is one, since that is what the Full Disk Access list takes.
+    That is the "responsible" process, not this one: Claude starts extensions through a helper that hands
+    responsibility to the command it runs, so it is usually uv, not Claude or Python. Returns the enclosing
+    .app bundle when there is one, since that is what System Settings lists, or None if it can't be found.
     """
     try:
+        libc = ctypes.CDLL(None)
         libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
+        # Private but long-stable libSystem call; there is no public equivalent.
+        responsible = libc.responsibility_get_pid_responsible_for_pid(os.getpid())
         buf = ctypes.create_string_buffer(4096)
-        if libproc.proc_pidpath(os.getpid(), buf, len(buf)) > 0:
-            binary = buf.value.decode()
-            bundle, sep, _ = binary.partition(".app/")
-            return bundle + ".app" if sep else binary
+        if responsible <= 0 or libproc.proc_pidpath(responsible, buf, len(buf)) <= 0:
+            return None
+        binary = os.path.realpath(buf.value.decode())
     except (OSError, AttributeError, UnicodeDecodeError) as e:
-        logger.debug("Could not resolve process binary via libproc: %s", e)
-    return os.path.realpath(sys.executable)
+        logger.debug("Could not resolve the responsible process: %s", e)
+        return None
+    bundle, sep, _ = binary.partition(".app/")
+    return bundle + ".app" if sep else binary
 
 
 def _check_readable(path: str) -> None:
-    # stat() succeeds on files macOS privacy protection (TCC) blocks, but open()
-    # fails with EPERM, which SQLite reports only as "unable to open database
-    # file". Probe with a plain open so the real cause reaches the user.
+    # stat() succeeds on files macOS privacy protection blocks, but open() fails
+    # with EPERM, which SQLite reports only as "unable to open database file".
+    # Probe with a plain open so the real cause reaches the user. Since macOS 27,
+    # only Chrome itself may read Chrome's data folder by default.
     try:
         with open(path, "rb"):
             pass
     except PermissionError as e:
         hint = ""
         if platform.system().lower() == "darwin":
+            app = _macos_responsible_app() or "the app that launches this server"
             hint = (
-                " macOS is blocking access to Chrome's data. Grant Full Disk Access to the app that "
-                f"launches this server (e.g. Claude) and to {_macos_process_binary()} in System Settings > "
-                "Privacy & Security > Full Disk Access, then restart the server."
+                f" macOS is blocking access to Chrome's data. In System Settings > Privacy & Security, allow {app}: "
+                "turn on Google Chrome under it in Files & Folders, or, if that has no effect (as with command-line "
+                "tools such as uv), add it under Full Disk Access. Then restart the server."
             )
         raise PermissionError(f"Cannot read Chrome file {path}: {e.strerror}.{hint}") from e
 
