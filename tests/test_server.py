@@ -227,7 +227,8 @@ def test_unreadable_source_gives_permission_hint(wired, monkeypatch):
 
     monkeypatch.setattr("builtins.open", fake_open)
     monkeypatch.setattr(server.platform, "system", lambda: "Darwin")
-    with pytest.raises(RuntimeError, match="Files & Folders"):
+    monkeypatch.setattr(server, "_macos_responsible_app", lambda: "/opt/homebrew/Cellar/uv/0.13.4/bin/uv")
+    with pytest.raises(RuntimeError, match=r"allow /opt/homebrew/Cellar/uv/0.13.4/bin/uv: .*Full Disk Access"):
         _run(server.fetch_from_sqlite("SELECT 1"))
 
 
@@ -386,3 +387,53 @@ def test_cli_resolves_profile_by_display_name(user_data, monkeypatch):
     result = CliRunner().invoke(server.main, ["--profile", "me@work.example"])
     assert result.exit_code == 0, result.output
     assert server.history_file_original == str(user_data / "Profile 1" / "History")
+
+
+class _FakeLib:
+    def __init__(self, image: bytes, responsible: int = 4242):
+        self.image = image
+        self.responsible = responsible
+
+    def responsibility_get_pid_responsible_for_pid(self, pid):
+        return self.responsible
+
+    def proc_pidpath(self, pid, buf, size):
+        buf.value = self.image
+        return len(self.image)
+
+
+def test_responsible_app_returns_app_bundle(monkeypatch):
+    fake = _FakeLib(b"/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal")
+    monkeypatch.setattr(server.ctypes, "CDLL", lambda name: fake)
+    assert server._macos_responsible_app() == "/Applications/Utilities/Terminal.app"
+
+
+def test_responsible_app_returns_plain_binary(monkeypatch, tmp_path):
+    uv = tmp_path / "uv"
+    uv.touch()
+    fake = _FakeLib(str(uv).encode())
+    monkeypatch.setattr(server.ctypes, "CDLL", lambda name: fake)
+    assert server._macos_responsible_app() == os.path.realpath(uv)
+
+
+def test_responsible_app_is_none_without_libproc(monkeypatch):
+    def no_lib(name):
+        raise OSError("not found")
+
+    monkeypatch.setattr(server.ctypes, "CDLL", no_lib)
+    assert server._macos_responsible_app() is None
+
+
+def test_unreadable_source_hint_without_responsible_app(wired, monkeypatch):
+    real_open = open
+
+    def fake_open(path, *args, **kwargs):
+        if str(path) == server.history_file_original:
+            raise PermissionError(1, "Operation not permitted")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", fake_open)
+    monkeypatch.setattr(server.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(server, "_macos_responsible_app", lambda: None)
+    with pytest.raises(RuntimeError, match="allow the app that launches this server"):
+        _run(server.fetch_from_sqlite("SELECT 1"))
