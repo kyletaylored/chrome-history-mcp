@@ -58,7 +58,7 @@ One command registers the server for all your projects. `uvx` runs it straight f
 claude mcp add --scope user chrome-history -- uvx --from git+https://github.com/kyletaylored/chrome-history-mcp chrome-history-mcp
 ```
 
-Start a new Claude Code session to use it. To pin a release, add its tag to the URL, e.g. `git+https://github.com/kyletaylored/chrome-history-mcp@v0.2.0`. The [website](https://kyletaylored.com/chrome-history-mcp/#claude-code) also has a prompt you can paste into Claude Code to have it do the setup and check the connection.
+Start a new Claude Code session to use it. To pin a release, add its tag to the URL, e.g. `git+https://github.com/kyletaylored/chrome-history-mcp@v0.3.0`. The [website](https://kyletaylored.com/chrome-history-mcp/#claude-code) also has a prompt you can paste into Claude Code to have it do the setup and check the connection.
 
 From a clone of the repo, `uv run poe install-cc` registers your working copy instead.
 

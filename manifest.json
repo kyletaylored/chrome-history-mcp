@@ -2,7 +2,7 @@
     "manifest_version": "0.2",
     "name": "chrome-history-mcp",
     "display_name": "Chrome History MCP",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Query Chrome browsing history via SQL against a lock-safe snapshot.",
     "long_description": "Exposes your local Chrome browsing history to LLMs through a read-only SQL tool, plus a tool that lists your Chrome profiles so any of them can be queried by name or email. Uses SQLite's online backup API for lock-safe snapshots that work while Chrome is running, opens the snapshot read-only so the model can't mutate it, and caps results at 1000 rows. Useful for activity reconstruction, time-tracking backfill, and 'what did I research last week' workflows.",
     "author": {
@@ -25,7 +25,7 @@
         "calendar"
     ],
     "screenshots": [
-        "snapshot.png"
+        "screenshot.png"
     ],
     "user_config": {
         "profile": {
